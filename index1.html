@@ -1,0 +1,1230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Knowledge Race Cube - Wafer Aesthetic</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #000005; /* Very dark background to emphasize glow */
+            font-family: 'Courier New', monospace;
+            color: #fff;
+            overflow: hidden;
+        }
+        
+        #ui {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 100;
+            background: rgba(10, 10, 15, 0.85);
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid #333344;
+            max-width: 400px;
+            transition: box-shadow 0.5s, border-color 0.5s;
+        }
+
+        /* UI state for penalties */
+        .hallucinating {
+            box-shadow: 0 0 30px rgba(255, 0, 150, 0.7);
+            border-color: #ff0099;
+        }
+
+        .slowed {
+            box-shadow: 0 0 30px rgba(0, 150, 255, 0.7);
+            border-color: cyan;
+        }
+        
+        /* Setup Styles */
+        .player-setup { display: flex; gap: 10px; margin-bottom: 15px; align-items: center; }
+        .player-color { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff; }
+        .player-input, .answer-input { background: #10101a; border: 1px solid #444455; color: #fff; padding: 8px; border-radius: 5px; box-sizing: border-box; }
+        .player-input { flex: 1; }
+        .answer-input { width: 100%; padding: 12px; font-size: 16px; }
+        
+        /* Button Styles */
+        .control-btn, .submit-btn { cursor: pointer; border-radius: 5px; color: #fff; border: none; padding: 10px 16px; margin-right: 5px; }
+        .control-btn { background: #2a2a3a; border: 1px solid #555566; }
+        .control-btn.active { background: #4CAF50; }
+        .submit-btn { background: #4CAF50; padding: 12px 20px; font-size: 16px; margin-top: 10px; }
+        .submit-btn:disabled { background: #555; cursor: not-allowed; }
+        
+        /* Question Panel Styles */
+        .question-panel {
+            background: #10101a;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border-left: 4px solid #4CAF50;
+            display: none;
+        }
+        .question-panel.active { display: block; }
+        .question { font-size: 20px; margin-bottom: 15px; font-weight: bold; }
+
+        /* Combo Meter Styling */
+        .combo-meter {
+            margin-top: 15px;
+            padding: 10px;
+            background: #2a2a3a;
+            border-radius: 5px;
+            text-align: center;
+            font-size: 16px;
+        }
+        .combo-multiplier { font-weight: bold; color: #4CAF50; }
+
+        /* Power-up Styling */
+        .powerup-inventory {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 15px;
+            padding-top: 10px;
+            border-top: 1px solid #444455;
+        }
+
+        .powerup-btn {
+            color: #fff;
+            border: none;
+            padding: 8px 10px;
+            cursor: pointer;
+            border-radius: 5px;
+            font-size: 11px;
+            transition: transform 0.2s;
+        }
+        .powerup-btn:hover { transform: translateY(-2px); }
+        .powerup-btn:disabled { background: #555 !important; cursor: not-allowed; transform: none; }
+        
+        /* Leaderboard Styles */
+        .leaderboard { background: #10101a; padding: 15px; border-radius: 8px; margin-top: 15px; }
+        .player-status {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 8px 0;
+            padding: 8px;
+            border-radius: 5px;
+            transition: background 0.3s, transform 0.3s;
+        }
+        .player-status.active { background: #3a3a4a; transform: scale(1.02); border: 1px solid white; }
+        
+        /* Info Panel Styles */
+        .level-info {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(10, 10, 15, 0.85);
+            padding: 15px;
+            border-radius: 10px;
+            border: 1px solid #333344;
+            min-width: 250px;
+            z-index: 100;
+        }
+        .timer { font-size: 28px; text-align: center; color: #FF5722; margin-bottom: 15px; }
+
+        /* Notification Area */
+        #notificationArea {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 150;
+            text-align: center;
+        }
+        .notification {
+            background: rgba(0, 0, 0, 0.9);
+            padding: 15px 30px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            opacity: 0;
+            transition: opacity 0.3s, transform 0.5s;
+            transform: translateY(20px);
+            font-size: 18px;
+        }
+        .notification.show { opacity: 1; transform: translateY(0); }
+        
+        /* Game Over Styles */
+        .game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(10, 10, 15, 0.98);
+            padding: 40px;
+            border-radius: 15px;
+            border: 3px solid #4CAF50;
+            text-align: center;
+            z-index: 200;
+            display: none;
+        }
+        .winner-announcement { font-size: 32px; color: #4CAF50; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <div id="ui">
+            <div class="game-setup" id="setupPanel">
+                <h3>Knowledge Race Setup</h3>
+                
+                <div class="player-setup">
+                    <div class="player-color" style="background: #FF3333;"></div>
+                    <input type="text" class="player-input" data-player="0" placeholder="Red Player Name" value="Player 1">
+                </div>
+                
+                <div class="player-setup">
+                    <div class="player-color" style="background: #3333FF;"></div>
+                    <input type="text" class="player-input" data-player="1" placeholder="Blue Player Name" value="Player 2">
+                </div>
+                 
+                <div class="game-controls">
+                    <button class="control-btn active" onclick="setGameMode('best1')">Single Race</button>
+                    <button class="control-btn" onclick="setGameMode('best3')">Best of 3</button>
+                </div>
+                
+                <button class="submit-btn" onclick="startGame()">Start Race!</button>
+            </div>
+            
+            <div class="question-panel" id="questionPanel">
+                <div class="question" id="currentQuestion">Loading...</div>
+                <input type="text" class="answer-input" id="answerInput" placeholder="Your answer...">
+                <button class="submit-btn" id="submitBtn" onclick="submitAnswer()">Submit Answer</button>
+                
+                <div class="combo-meter">
+                    Combo: <span id="comboCount">0</span> | Multiplier: <span class="combo-multiplier" id="comboMultiplier">1x</span>
+                </div>
+
+                <div class="powerup-inventory" id="powerupInventory">
+                    </div>
+            </div>
+            
+            <div class="leaderboard">
+                <h4>Race Progress</h4>
+                <div id="playerStatuses"></div>
+            </div>
+        </div>
+        
+        <div class="level-info">
+            <div class="timer" id="timer">--:--</div>
+            <div><strong>Highest Level: <span id="currentLevel">1</span></strong></div>
+            <div style="margin-top: 15px;">
+                <div>Current Player: <span id="currentPlayerName">--</span></div>
+                <div>Player Level: <span id="currentPlayerLevel">1</span></div>
+                <div>Questions to Advance: <span id="questionsLeft">3</span></div>
+            </div>
+        </div>
+
+        <div id="notificationArea"></div>
+        
+        <div class="game-over" id="gameOverPanel">
+            <div class="winner-announcement" id="winnerText">Player 1 Wins!</div>
+            <div style="margin: 20px 0;">
+                <div id="finalStats"></div>
+            </div>
+            <button class="submit-btn" id="nextRaceBtn" onclick="newRace()">Next Race</button>
+            <button class="submit-btn" id="endMatchBtn" onclick="resetGame()">End Match</button>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <script src="https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/js/postprocessing/EffectComposer.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/js/postprocessing/RenderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/js/postprocessing/ShaderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/js/shaders/CopyShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/js/shaders/LuminosityHighPassShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/js/postprocessing/UnrealBloomPass.js"></script>
+
+    <script>
+        // --- Audio System Initialization (Synthesized Sounds) ---
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSound(type, frequency = 440, duration = 0.1, gain = 0.2) {
+            if (!audioContext) return;
+            if (audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            oscillator.type = type;
+            oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
+            gainNode.gain.setValueAtTime(gain, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + duration);
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + duration);
+        }
+
+        // --- Game State & Configuration ---
+        const config = {
+            maxLevels: 10,
+            questionsPerLevel: 3,
+            baseScore: 100,
+            comboMilestone: 3,
+            hallucinationIntensity: 8,
+            sabotageDuration: 2000,
+            powerupChance: 0.5
+        };
+
+        const POWERUPS = {
+            BOOST: { id: 'boost', name: '💡 Boost (2x)', color: '#FFC107', type: 'buff' },
+            SHIELD: { id: 'shield', name: '🛡️ Shield', color: '#007BFF', type: 'buff' },
+            SABOTAGE_SLOW: { id: 'sabotage_slow', name: '🧊 Slow Opponent', color: '#00FFFF', type: 'debuff' },
+            SABOTAGE_HALLUCINATE: { id: 'sabotage_hallucinate', name: '😵 Hallucinate Leader', color: '#FF0099', type: 'debuff' }
+        };
+
+        let gameState = {
+            mode: 'best1',
+            players: [],
+            currentPlayer: 0,
+            currentLevel: 1,
+            gameStarted: false,
+            gameActive: false,
+            startTime: null,
+            currentQuestion: null,
+            transitionDelay: false
+        };
+
+        // Simplified Question Bank
+        const questionBanks = {
+            general: [
+                { q: "Capital of France?", a: "Paris" },
+                { q: "What is 7 x 8?", a: "56" },
+                { q: "Chemical symbol for Gold?", a: "Au" },
+                { q: "Year the Titanic sank?", a: "1912" },
+                { q: "How many continents?", a: "7" },
+                { q: "Who wrote Hamlet?", a: "Shakespeare" },
+                { q: "Square root of 144?", a: "12" },
+                { q: "Largest planet?", a: "Jupiter" },
+                { q: "What is H2O?", a: "Water" },
+                { q: "How many days in a leap year?", a: "366" },
+            ]
+        };
+
+        // --- Three.js Setup ---
+        const scene = new THREE.Scene();
+        // Reduced fog density for a cleaner, starker look
+        scene.fog = new THREE.Fog(0x000005, 20, 50); 
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        // Set tone mapping for High Dynamic Range (HDR) feel, essential for bloom
+        renderer.toneMapping = THREE.ReinhardToneMapping;
+        renderer.toneMappingExposure = Math.pow(1.1, 4.0);
+        renderer.setClearColor(0x000005, 1.0);
+        document.getElementById('gameContainer').appendChild(renderer.domElement);
+
+        // --- Post-Processing Setup (Bloom Effect) ---
+        let composer, bloomPass;
+
+        function setupPostProcessing() {
+            const renderScene = new THREE.RenderPass(scene, camera);
+
+            // Configure the Bloom Pass for the "Silvery Glow"
+            bloomPass = new THREE.UnrealBloomPass(
+                new THREE.Vector2(window.innerWidth, window.innerHeight),
+                1.5, // Strength
+                0.4, // Radius
+                0.1  // Threshold
+            );
+            
+            // Adjust parameters for the desired aesthetic
+            bloomPass.threshold = 0.15;
+            bloomPass.strength = 1.8; // Increased strength for dramatic effect
+            bloomPass.radius = 0.6;
+
+            composer = new THREE.EffectComposer(renderer);
+            composer.addPass(renderScene);
+            composer.addPass(bloomPass);
+        }
+
+        // Lighting (Cooler, more sterile lighting)
+        const ambientLight = new THREE.AmbientLight(0x404050, 1.0); // Slight blue tint
+        scene.add(ambientLight);
+        const directionalLight = new THREE.DirectionalLight(0xffffff, 1.5); // Bright white directional
+        directionalLight.position.set(5, 15, 7);
+        scene.add(directionalLight);
+
+        // 3D Assets
+        const levels = [];
+        const playerBalls = [];
+        let particleSystem;
+        const hallucinationObjects = [];
+
+        // Camera Control Variables
+        let cameraTarget = new THREE.Vector3(0, 0, 0);
+        let cameraAngle = Math.PI / 4;
+        let cameraHeight = 5;
+        let cameraDistance = 15; // Slightly further back to see the whole structure
+
+        // --- 3D Initialization Functions ---
+
+        // Revised function to create a dense, wafer-like structure
+        function createCubeStructure() {
+            // Increased density for the "computer chip" look
+            const pointsPerSide = 20; 
+            const spacing = 0.4;
+            const levelHeight = 4.0; // Increased height separation
+            const structureWidth = (pointsPerSide - 1) * spacing;
+
+            // Create 10 levels
+            for (let level = 0; level < config.maxLevels; level++) {
+                const levelPoints = [];
+                const levelY = level * levelHeight - (config.maxLevels * levelHeight / 2);
+                
+                // Create a dense grid of points for this level
+                for (let i = 0; i < pointsPerSide; i++) {
+                    for (let j = 0; j < pointsPerSide; j++) {
+                        
+                        // Use very small spheres for the points
+                        const pointGeometry = new THREE.SphereGeometry(0.04, 6, 6);
+                        
+                        // Material: Bright Silvery White and Highly Emissive
+                        const pointMaterial = new THREE.MeshPhongMaterial({ 
+                            color: 0xFFFFFF,        // Base color: White
+                            emissive: 0xCCCCCC,     // Emissive color: Silver/Grey
+                            emissiveIntensity: 1.5, // High intensity to trigger bloom
+                            shininess: 100,         // Metallic look
+                            transparent: true,
+                            opacity: 0.9
+                        });
+                        
+                        const point = new THREE.Mesh(pointGeometry, pointMaterial);
+                        point.position.set(
+                            i * spacing - structureWidth / 2,
+                            levelY,
+                            j * spacing - structureWidth / 2
+                        );
+                        
+                        levelPoints.push(point);
+                        scene.add(point);
+                    }
+                }
+                levels.push(levelPoints);
+            }
+        }
+
+        function initializePlayers() {
+            const initialPlayers = [
+                { color: 0xFF3333 }, // Bright Red
+                { color: 0x3333FF }  // Bright Blue
+            ];
+
+            const inputs = document.querySelectorAll('.player-input');
+
+            gameState.players = initialPlayers.map((p, index) => ({
+                ...p,
+                id: index,
+                name: inputs[index] ? inputs[index].value : `Player ${index + 1}`,
+                level: 1,
+                score: 0,
+                wins: 0,
+                combo: 0,
+                questionsAnswered: 0,
+                powerups: [],
+                effects: { shield: false, boost: false, hallucination: 0, slowed: false }
+            }));
+
+            playerBalls.forEach(ball => scene.remove(ball));
+            playerBalls.length = 0;
+
+            gameState.players.forEach((player, index) => {
+                const ballGeometry = new THREE.SphereGeometry(0.40, 32, 32);
+                // Material for "Balls of Light" - Highly emissive
+                const ballMaterial = new THREE.MeshPhongMaterial({ 
+                    color: player.color,
+                    emissive: player.color,
+                    emissiveIntensity: 2.5, // Very bright to ensure strong colored glow
+                    shininess: 50,
+                    transparent: true,
+                    opacity: 1.0
+                });
+                
+                const ball = new THREE.Mesh(ballGeometry, ballMaterial);
+                playerBalls.push(ball);
+                scene.add(ball);
+            });
+
+            positionPlayerBalls();
+        }
+
+        function positionPlayerBalls() {
+            const levelHeight = 4.0;
+            const baseY = - (config.maxLevels * levelHeight / 2);
+            // Position players slightly outside the dense wafer structure
+            const radius = 5.5; 
+
+            gameState.players.forEach((player, index) => {
+                // Position slightly above the wafer surface
+                const targetY = baseY + (player.level - 1) * levelHeight + 0.5;
+                
+                // Add offset based on progress within the level
+                const progressOffset = (player.questionsAnswered / config.questionsPerLevel) * (levelHeight * 0.8);
+                
+                const angle = (index / gameState.players.length) * Math.PI * 2;
+                
+                const ball = playerBalls[index];
+                if (ball) {
+                    ball.position.x = Math.cos(angle) * radius;
+                    ball.position.z = Math.sin(angle) * radius;
+                    ball.targetY = targetY + progressOffset;
+                    if (!gameState.gameStarted) {
+                        ball.position.y = ball.targetY;
+                    }
+                }
+            });
+        }
+
+        // Initialize Particle System
+        function initParticles() {
+            const particleCount = 1000;
+            const geometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(particleCount * 3);
+            const colors = new Float32Array(particleCount * 3);
+            const velocities = new Float32Array(particleCount * 3);
+            const lifetimes = new Float32Array(particleCount);
+
+            for (let i = 0; i < particleCount; i++) {
+                lifetimes[i] = 0;
+            }
+
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            // Storing custom attributes on the geometry for CPU update
+            geometry.userData = { velocities: velocities, lifetimes: lifetimes };
+
+
+            const material = new THREE.PointsMaterial({
+                size: 0.2,
+                vertexColors: true,
+                transparent: true,
+                blending: THREE.AdditiveBlending, // Essential for glowy particles
+                depthTest: false
+            });
+
+            particleSystem = new THREE.Points(geometry, material);
+            scene.add(particleSystem);
+        }
+
+        // --- Game Logic Functions (Unchanged from previous implementation) ---
+
+        function setGameMode(mode) {
+            gameState.mode = mode;
+            document.querySelectorAll('.control-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+
+        function startGame() {
+            initializePlayers();
+
+            gameState.gameStarted = true;
+            gameState.gameActive = true;
+            gameState.startTime = Date.now();
+            
+            document.getElementById('setupPanel').style.display = 'none';
+            document.getElementById('questionPanel').classList.add('active');
+            
+            playSound('sine', 600, 0.5);
+            startTurn();
+        }
+
+        function nextQuestion() {
+            const questionBank = questionBanks.general;
+            const randomQ = questionBank[Math.floor(Math.random() * questionBank.length)];
+            gameState.currentQuestion = randomQ;
+            
+            document.getElementById('currentQuestion').textContent = randomQ.q;
+        }
+
+        function startTurn() {
+            if (!gameState.gameActive) return;
+
+            const player = gameState.players[gameState.currentPlayer];
+
+            player.effects.boost = false; 
+
+            if (player.effects.hallucination > 0) {
+                player.effects.hallucination--;
+                if (player.effects.hallucination === 0) {
+                    notify(`${player.name}'s vision cleared.`, "#4CAF50");
+                    playSound('sine', 800, 0.1);
+                }
+            }
+
+            if (player.effects.slowed) {
+                notify(`${player.name} is slowed! Turn delayed...`, "#00FFFF");
+                playSound('square', 150, 0.5);
+                gameState.transitionDelay = true;
+                document.getElementById('submitBtn').disabled = true;
+                document.getElementById('answerInput').disabled = true;
+                
+                setTimeout(() => {
+                    player.effects.slowed = false;
+                    gameState.transitionDelay = false;
+                    document.getElementById('submitBtn').disabled = false;
+                    document.getElementById('answerInput').disabled = false;
+                    updateDisplay();
+                    // Ensure focus only if the panel is still active
+                    if (document.getElementById('questionPanel').classList.contains('active')) {
+                        document.getElementById('answerInput').focus();
+                    }
+                }, config.sabotageDuration);
+            } else {
+                document.getElementById('submitBtn').disabled = false;
+                document.getElementById('answerInput').disabled = false;
+                 if (document.getElementById('questionPanel').classList.contains('active')) {
+                     document.getElementById('answerInput').focus();
+                }
+            }
+
+            nextQuestion();
+            updateDisplay();
+            document.getElementById('answerInput').value = '';
+        }
+
+        function submitAnswer() {
+            if (gameState.transitionDelay || !gameState.gameActive) return;
+
+            const answer = document.getElementById('answerInput').value.trim().toLowerCase();
+             if (answer === "") return;
+
+            const correct = gameState.currentQuestion.a.toLowerCase();
+            const player = gameState.players[gameState.currentPlayer];
+            
+            if (answer === correct) {
+                handleCorrectAnswer(player);
+            } else {
+                handleWrongAnswer(player);
+            }
+            
+            gameState.currentPlayer = (gameState.currentPlayer + 1) % gameState.players.length;
+            
+            gameState.transitionDelay = true;
+            updateDisplay();
+            setTimeout(() => {
+                gameState.transitionDelay = false;
+                startTurn();
+            }, 600);
+        }
+
+        function handleCorrectAnswer(player) {
+            player.combo++;
+            const multiplier = 1 + Math.floor(player.combo / config.comboMilestone) * 0.5;
+            const boostMultiplier = player.effects.boost ? 2 : 1;
+            
+            const pointsEarned = config.baseScore * multiplier * boostMultiplier;
+            player.score += pointsEarned;
+            player.questionsAnswered++;
+
+            let feedbackMsg = `Correct! +${pointsEarned}`;
+            if (boostMultiplier > 1) feedbackMsg = `BOOSTED! ${feedbackMsg}`;
+            if (multiplier > 1) feedbackMsg = `COMBO x${multiplier.toFixed(1)}! ${feedbackMsg}`;
+            
+            notify(feedbackMsg, "#4CAF50");
+            playSound('triangle', 800 + player.combo * 100, 0.15);
+            triggerParticleBurst(playerBalls[gameState.currentPlayer].position, player.color);
+
+            if (player.combo % config.comboMilestone === 0 && Math.random() < config.powerupChance) {
+                grantRandomPowerup(player);
+            }
+
+            if (player.questionsAnswered >= config.questionsPerLevel) {
+                player.level++;
+                player.questionsAnswered = 0;
+                
+                if (player.level > config.maxLevels) {
+                    playerWins(player.id);
+                    return;
+                } else {
+                    gameState.currentLevel = Math.max(gameState.currentLevel, player.level);
+                    notify(`${player.name} reached Level ${player.level}!`, "#007BFF");
+                    playSound('sine', 1000, 0.3);
+                    updateEnvironmentVisuals();
+                }
+            }
+
+            positionPlayerBalls();
+        }
+
+        function handleWrongAnswer(player) {
+            if (player.effects.shield) {
+                notify("Shielded! Penalty avoided and combo saved.", "#007BFF");
+                playSound('sine', 400, 0.2);
+                player.effects.shield = false;
+                return;
+            }
+
+            notify("Wrong Answer!", "#DC3545");
+            playSound('square', 200, 0.2);
+            player.combo = 0;
+
+            if (player.effects.hallucination === 0) {
+                player.effects.hallucination = 2;
+                notify(`${player.name} is distracted! Visuals distorted.`, "#FF0099");
+            }
+        }
+
+        // --- Power-up Mechanics (Unchanged) ---
+
+        function grantRandomPowerup(player) {
+            const powerupKeys = Object.keys(POWERUPS);
+            const randomKey = powerupKeys[Math.floor(Math.random() * powerupKeys.length)];
+            const powerup = POWERUPS[randomKey];
+            
+            if (player.powerups.length < 4) {
+                player.powerups.push(powerup.id);
+                notify(`${player.name} got: ${powerup.name}!`, powerup.color);
+                playSound('sine', 1200, 0.1);
+            }
+        }
+
+        function usePowerup(powerupId) {
+            if (gameState.transitionDelay) return;
+
+            const player = gameState.players[gameState.currentPlayer];
+            const index = player.powerups.indexOf(powerupId);
+
+            if (index > -1) {
+                player.powerups.splice(index, 1);
+                playSound('triangle', 500, 0.1);
+
+                switch(powerupId) {
+                    case POWERUPS.BOOST.id:
+                        player.effects.boost = true;
+                        notify("Focus Boost Activated!", POWERUPS.BOOST.color);
+                        break;
+                    case POWERUPS.SHIELD.id:
+                        player.effects.shield = true;
+                        notify("Distraction Shield Activated!", POWERUPS.SHIELD.color);
+                        break;
+                    case POWERUPS.SABOTAGE_SLOW.id:
+                        applySabotageSlow();
+                        break;
+                    case POWERUPS.SABOTAGE_HALLUCINATE.id:
+                        applySabotageHallucinate();
+                        break;
+                }
+                updateDisplay();
+            }
+        }
+
+        function applySabotageSlow() {
+            const targetIndex = (gameState.currentPlayer + 1) % gameState.players.length;
+            const targetPlayer = gameState.players[targetIndex];
+            
+            if (targetPlayer.effects.shield) {
+                notify(`${targetPlayer.name} blocked the Slow!`, POWERUPS.SHIELD.color);
+                targetPlayer.effects.shield = false;
+            } else {
+                targetPlayer.effects.slowed = true;
+                notify(`${targetPlayer.name} was slowed down!`, POWERUPS.SABOTAGE_SLOW.color);
+            }
+        }
+
+        function applySabotageHallucinate() {
+            let leader = null;
+            let maxLevel = -1;
+            gameState.players.forEach(p => {
+               if (p.id !== gameState.currentPlayer && p.level > maxLevel) {
+                   maxLevel = p.level;
+                   leader = p;
+               }
+               else if (p.id !== gameState.currentPlayer && p.level === maxLevel && leader && p.score > leader.score) {
+                   leader = p;
+               }
+            });
+
+            if (leader) {
+                if (leader.effects.shield) {
+                    notify(`${leader.name} blocked the Hallucination!`, POWERUPS.SHIELD.color);
+                    leader.effects.shield = false;
+                } else {
+                    leader.effects.hallucination += 3;
+                    notify(`${leader.name} was hit by Hallucination!`, POWERUPS.SABOTAGE_HALLUCINATE.color);
+                }
+            } else {
+                notify("No leader to target!", "#ffffff");
+            }
+        }
+
+        // --- Game Management Functions (Unchanged) ---
+
+        function playerWins(playerIndex) {
+            const winner = gameState.players[playerIndex];
+            winner.wins++;
+            gameState.gameActive = false;
+            
+            notify(`${winner.name} finished the race!`, "#4CAF50");
+
+            let matchOver = false;
+            let requiredWins = 1;
+            if (gameState.mode === 'best3') requiredWins = 2;
+            
+            if (winner.wins >= requiredWins) {
+                matchOver = true;
+            }
+            
+            setTimeout(() => {
+                showGameOver(winner, matchOver);
+            }, 2000);
+        }
+
+        function showGameOver(winner, matchOver) {
+            const title = matchOver ? `${winner.name} Wins the Match!` : `${winner.name} Wins the Race!`;
+            document.getElementById('winnerText').textContent = title;
+            
+            let statsHTML = '<h4>Final Standings</h4>';
+            const sortedPlayers = [...gameState.players].sort((a, b) => b.score - a.score);
+            sortedPlayers.forEach(player => {
+                statsHTML += `<div>${player.name}: Score ${player.score} | Wins: ${player.wins}</div>`;
+            });
+            document.getElementById('finalStats').innerHTML = statsHTML;
+
+            document.getElementById('nextRaceBtn').style.display = matchOver ? 'none' : 'inline-block';
+            document.getElementById('endMatchBtn').style.display = matchOver ? 'inline-block' : 'none';
+
+            document.getElementById('gameOverPanel').style.display = 'block';
+        }
+
+        function newRace() {
+            gameState.players.forEach(player => {
+                player.level = 1;
+                player.score = 0;
+                player.combo = 0;
+                player.questionsAnswered = 0;
+                player.powerups = [];
+                player.effects = { shield: false, boost: false, hallucination: 0, slowed: false };
+            });
+            
+            gameState.currentLevel = 1;
+            gameState.currentPlayer = 0;
+            gameState.startTime = Date.now();
+            gameState.gameActive = true;
+
+            positionPlayerBalls();
+            playerBalls.forEach(ball => {
+                if (ball.targetY !== undefined) ball.position.y = ball.targetY;
+            });
+
+            updateEnvironmentVisuals();
+            
+            document.getElementById('gameOverPanel').style.display = 'none';
+            startTurn();
+        }
+
+        function resetGame() {
+            gameState.gameStarted = false;
+            gameState.gameActive = false;
+            
+            document.getElementById('gameOverPanel').style.display = 'none';
+            document.getElementById('setupPanel').style.display = 'block';
+            document.getElementById('questionPanel').classList.remove('active');
+        }
+
+        // --- UI Update Functions (Unchanged) ---
+
+         function notify(message, color = "#ffffff") {
+            const notificationArea = document.getElementById('notificationArea');
+            const notification = document.createElement('div');
+            notification.className = 'notification';
+            notification.textContent = message;
+            notification.style.borderLeft = `5px solid ${color}`;
+            
+            notificationArea.appendChild(notification);
+
+            setTimeout(() => notification.classList.add('show'), 10);
+
+            setTimeout(() => {
+                notification.classList.remove('show');
+                setTimeout(() => notification.remove(), 500);
+            }, 3000);
+        }
+
+        function updateDisplay() {
+            if (!gameState.gameStarted) return;
+
+            const currentPlayer = gameState.players[gameState.currentPlayer];
+
+            document.getElementById('currentLevel').textContent = gameState.currentLevel;
+            document.getElementById('currentPlayerName').textContent = currentPlayer.name;
+            document.getElementById('currentPlayerName').style.color = `#${currentPlayer.color.toString(16).padStart(6, '0')}`;
+            document.getElementById('currentPlayerLevel').textContent = currentPlayer.level;
+            document.getElementById('questionsLeft').textContent = config.questionsPerLevel - currentPlayer.questionsAnswered;
+            
+            updateLeaderboard();
+            updateComboMeter(currentPlayer);
+            updatePowerupInventory(currentPlayer);
+            updateEffectIndicators(currentPlayer);
+        }
+
+        function updateLeaderboard() {
+            const sortedPlayers = [...gameState.players].sort((a, b) => {
+                if (b.level !== a.level) return b.level - a.level;
+                return b.score - a.score;
+            });
+
+            const statusHTML = sortedPlayers.map((player) => {
+                const isActive = player.id === gameState.currentPlayer && !gameState.transitionDelay;
+                const activeClass = isActive ? ' active' : '';
+                
+                let effectsIcons = '';
+                if (player.effects.shield) effectsIcons += '🛡️ ';
+                if (player.effects.boost && isActive) effectsIcons += '💡 ';
+                if (player.effects.hallucination > 0) effectsIcons += '😵 ';
+                if (player.effects.slowed) effectsIcons += '🧊 ';
+
+                return `
+                    <div class="player-status${activeClass}">
+                        <div>
+                            <span style="color: #${player.color.toString(16).padStart(6, '0')}">${player.name}</span>
+                            <span>${effectsIcons}</span>
+                        </div>
+                        <span>Lvl ${player.level} | Score: ${player.score} | Wins: ${player.wins}</span>
+                    </div>
+                `;
+            }).join('');
+            document.getElementById('playerStatuses').innerHTML = statusHTML;
+        }
+
+        function updateComboMeter(player) {
+            document.getElementById('comboCount').textContent = player.combo;
+            const multiplier = 1 + Math.floor(player.combo / config.comboMilestone) * 0.5;
+            document.getElementById('comboMultiplier').textContent = `${multiplier.toFixed(1)}x`;
+        }
+
+        function updatePowerupInventory(player) {
+            const inventoryEl = document.getElementById('powerupInventory');
+            inventoryEl.innerHTML = '';
+
+            if (player.powerups.length === 0) {
+                inventoryEl.innerHTML = '<span style="color: #666; font-size: 12px;">Inventory Empty</span>';
+                return;
+            }
+
+            const counts = player.powerups.reduce((acc, id) => {
+                acc[id] = (acc[id] || 0) + 1;
+                return acc;
+            }, {});
+
+            Object.keys(counts).forEach(powerupId => {
+                const powerupData = Object.values(POWERUPS).find(p => p.id === powerupId);
+                if (powerupData) {
+                    const btn = document.createElement('button');
+                    btn.className = 'powerup-btn';
+                    btn.textContent = `${powerupData.name} (x${counts[powerupId]})`;
+                    btn.style.backgroundColor = powerupData.color;
+                    btn.onclick = () => usePowerup(powerupId);
+                    if (gameState.transitionDelay) {
+                        btn.disabled = true;
+                    }
+                    inventoryEl.appendChild(btn);
+                }
+            });
+        }
+
+        function updateEffectIndicators(player) {
+            const isHallucinating = player.effects.hallucination > 0;
+            manageHallucinationEffect(isHallucinating);
+            
+            const uiEl = document.getElementById('ui');
+            uiEl.classList.toggle('hallucinating', isHallucinating);
+            uiEl.classList.toggle('slowed', player.effects.slowed);
+        }
+
+        // --- Visual Enhancement Functions ---
+
+        // Dynamic Camera Control (Slightly adjusted for the new structure size)
+        function updateCamera() {
+            if (!gameState.gameStarted) return;
+
+            let focusTargetIndex = gameState.currentPlayer;
+
+            if (gameState.transitionDelay) {
+                const avgY = gameState.players.reduce((sum, p) => sum + playerBalls[p.id].position.y, 0) / gameState.players.length;
+                cameraTarget.y = avgY;
+            } else {
+                const focusBall = playerBalls[focusTargetIndex];
+                cameraTarget.copy(focusBall.position);
+            }
+
+            const targetDistance = gameState.transitionDelay ? 16 : 11;
+            const targetHeight = gameState.transitionDelay ? 8 : 4;
+
+            cameraDistance += (targetDistance - cameraDistance) * 0.05;
+            cameraHeight += (targetHeight - cameraHeight) * 0.05;
+
+            cameraAngle += 0.0015; // Slow rotation
+            const targetX = Math.cos(cameraAngle) * cameraDistance;
+            const targetZ = Math.sin(cameraAngle) * cameraDistance;
+            
+            camera.position.x += (targetX - camera.position.x) * 0.05;
+            camera.position.z += (targetZ - camera.position.z) * 0.05;
+            camera.position.y += (cameraTarget.y + cameraHeight - camera.position.y) * 0.05;
+
+            const currentLookAt = new THREE.Vector3();
+            camera.getWorldDirection(currentLookAt);
+            currentLookAt.add(camera.position);
+            currentLookAt.lerp(cameraTarget, 0.1);
+            camera.lookAt(currentLookAt);
+        }
+
+        // Progressive Environment Visuals (Adjusted for the new materials)
+        function updateEnvironmentVisuals() {
+            const progress = gameState.currentLevel / config.maxLevels;
+            ambientLight.intensity = 1.0 + progress * 0.5;
+
+            // Define colors for the silvery aesthetic
+            const baseColor = new THREE.Color(0xFFFFFF);
+            const baseEmissive = new THREE.Color(0xCCCCCC);
+            const baseIntensity = 1.5;
+
+            // Active level gets a cyan/blue tint and brighter glow
+            const activeColor = new THREE.Color(0xFFFFFF); 
+            const activeEmissive = new THREE.Color(0xAAFFFF); // Cyan glow
+            const activeIntensity = 3.0;
+
+            // Completed levels become darker, less emissive
+            const completedColor = new THREE.Color(0xAAAAAA);
+            const completedEmissive = new THREE.Color(0x444444);
+            const completedIntensity = 0.5;
+
+            levels.forEach((levelPoints, levelIndex) => {
+                let targetColor = baseColor;
+                let targetEmissive = baseEmissive;
+                let targetIntensity = baseIntensity;
+
+                if (levelIndex + 1 === gameState.currentLevel) {
+                    targetColor = activeColor;
+                    targetEmissive = activeEmissive;
+                    targetIntensity = activeIntensity;
+                } else if (levelIndex + 1 < gameState.currentLevel) {
+                    targetColor = completedColor;
+                    targetEmissive = completedEmissive;
+                    targetIntensity = completedIntensity;
+                }
+
+                // Smoothly transition colors and intensity
+                levelPoints.forEach(point => {
+                    point.material.color.lerp(targetColor, 0.1);
+                    point.material.emissive.lerp(targetEmissive, 0.1);
+                    point.material.emissiveIntensity += (targetIntensity - point.material.emissiveIntensity) * 0.1;
+                });
+            });
+        }
+
+        // Particle Effects (CPU Managed)
+        function triggerParticleBurst(position, color) {
+            const particleCount = 80;
+            const positions = particleSystem.geometry.attributes.position.array;
+            const colors = particleSystem.geometry.attributes.color.array;
+            // Accessing custom data from userData
+            const velocities = particleSystem.geometry.userData.velocities;
+            const lifetimes = particleSystem.geometry.userData.lifetimes;
+
+            const colorObj = new THREE.Color(color);
+
+            let activatedCount = 0;
+            for (let i = 0; i < lifetimes.length; i++) {
+                if (lifetimes[i] <= 0 && activatedCount < particleCount) {
+                    const index = i * 3;
+                    
+                    positions[index] = position.x;
+                    positions[index + 1] = position.y;
+                    positions[index + 2] = position.z;
+
+                    colors[index] = colorObj.r;
+                    colors[index + 1] = colorObj.g;
+                    colors[index + 2] = colorObj.b;
+
+                    velocities[index] = (Math.random() - 0.5) * 0.15;
+                    velocities[index + 1] = (Math.random() * 0.15) + 0.05;
+                    velocities[index + 2] = (Math.random() - 0.5) * 0.15;
+
+                    lifetimes[i] = 1.0;
+                    activatedCount++;
+                }
+            }
+
+            particleSystem.geometry.attributes.position.needsUpdate = true;
+            particleSystem.geometry.attributes.color.needsUpdate = true;
+        }
+
+        function updateParticles(deltaTime) {
+            const positions = particleSystem.geometry.attributes.position.array;
+            const velocities = particleSystem.geometry.userData.velocities;
+            const lifetimes = particleSystem.geometry.userData.lifetimes;
+
+            let needsUpdate = false;
+
+            for (let i = 0; i < lifetimes.length; i++) {
+                if (lifetimes[i] > 0) {
+                    const index = i * 3;
+                    positions[index] += velocities[index];
+                    positions[index + 1] += velocities[index + 1];
+                    positions[index + 2] += velocities[index + 2];
+
+                    velocities[index + 1] -= 0.005; 
+
+                    lifetimes[i] -= deltaTime * 1.5;
+                    needsUpdate = true;
+                }
+            }
+
+            if (needsUpdate) {
+                particleSystem.geometry.attributes.position.needsUpdate = true;
+            }
+        }
+
+        // Hallucination Effect (Unchanged)
+        function manageHallucinationEffect(isActive) {
+            if (!gameState.gameStarted || !gameState.players[gameState.currentPlayer]) return;
+            const currentPlayerId = gameState.players[gameState.currentPlayer]?.id;
+
+            if (isActive && hallucinationObjects.filter(obj => obj.playerId === currentPlayerId).length === 0) {
+                for (let i = 0; i < config.hallucinationIntensity; i++) {
+                    const geometry = new THREE.IcosahedronGeometry(Math.random() * 0.5 + 0.3, 0);
+                    const material = new THREE.MeshBasicMaterial({
+                        color: Math.random() * 0xffffff,
+                        transparent: true,
+                        opacity: 0.7,
+                        wireframe: true
+                    });
+                    const mesh = new THREE.Mesh(geometry, material);
+                    mesh.playerId = currentPlayerId;
+                    mesh.uniqueId = i; // Added for varied movement tracking
+                    
+                    scene.add(mesh);
+                    hallucinationObjects.push(mesh);
+                }
+            } else if (!isActive) {
+                for (let i = hallucinationObjects.length - 1; i >= 0; i--) {
+                    const obj = hallucinationObjects[i];
+                    if (obj.playerId === currentPlayerId) {
+                        scene.remove(obj);
+                        hallucinationObjects.splice(i, 1);
+                    }
+                }
+            }
+        }
+
+        // --- Animation Loop ---
+        let lastTime = 0;
+
+        function animate(time) {
+            requestAnimationFrame(animate);
+            
+            // Safety check for initial time value
+            if (!time) time = 0;
+            if (!lastTime) lastTime = time;
+
+            const deltaTime = (time - lastTime) / 1000;
+            lastTime = time;
+            const timeSec = time * 0.001;
+
+            // Update Timer
+            if (gameState.startTime && gameState.gameActive) {
+                const elapsed = Math.floor((Date.now() - gameState.startTime) / 1000);
+                const minutes = Math.floor(elapsed / 60);
+                const seconds = elapsed % 60;
+                document.getElementById('timer').textContent = 
+                    `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            }
+
+            // Animate cube points (Subtle flickering/pulsing to simulate data flow)
+            levels.forEach((levelPoints, levelIndex) => {
+                levelPoints.forEach((point, pointIndex) => {
+                    // Add a subtle flicker to the opacity
+                    const baseOpacity = 0.7;
+                    const flicker = Math.random() * 0.2;
+                    point.material.opacity = baseOpacity + flicker;
+                });
+            });
+            
+            // Animate player balls (Fluid movement)
+            playerBalls.forEach((ball, index) => {
+                // Enhance the glow pulse slightly
+                const glowIntensity = 2.5 + Math.sin(timeSec * 3 + index) * 0.5;
+                ball.material.emissiveIntensity = glowIntensity;
+
+                // Smooth movement (Lerp) for fluidity
+                if (ball.targetY !== undefined) {
+                    ball.position.y += (ball.targetY - ball.position.y) * 0.12;
+                }
+            });
+
+            // Animate Hallucination Objects
+            if (hallucinationObjects.length > 0 && gameState.gameActive) {
+                hallucinationObjects.forEach(obj => {
+                    obj.rotation.x += 0.03;
+                    obj.rotation.y += 0.04;
+                    
+                    const playerBall = playerBalls[obj.playerId];
+                    if (playerBall) {
+                        // Use uniqueId instead of id (which might be undefined if not explicitly set)
+                        const movementId = obj.uniqueId || 0;
+                        obj.position.x = playerBall.position.x + Math.sin(timeSec * 2 + movementId) * 4;
+                        obj.position.z = playerBall.position.z + Math.cos(timeSec * 2 + movementId) * 4;
+                        obj.position.y = playerBall.position.y + Math.sin(timeSec * 3 + movementId) * 2.5;
+                    }
+                });
+            }
+
+            updateParticles(deltaTime);
+            updateCamera(); 
+            
+            // Render using the EffectComposer instead of the standard renderer
+            // This applies the bloom effect to the final image
+            if (composer) {
+                composer.render();
+            } else {
+                // Fallback if composer didn't initialize
+                renderer.render(scene, camera);
+            }
+        }
+
+        // --- Event Handlers & Initialization ---
+
+        // Handle window resize (Must update composer and bloom pass sizes too)
+        window.addEventListener('resize', () => {
+            const width = window.innerWidth;
+            const height = window.innerHeight;
+
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+            renderer.setSize(width, height);
+            
+            if (composer) {
+                composer.setSize(width, height);
+            }
+            if (bloomPass) {
+                bloomPass.resolution.set(width, height);
+            }
+        });
+
+        document.getElementById('answerInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                submitAnswer();
+            }
+        });
+
+        // Initialize the game environment
+        function initializeGame() {
+            setupPostProcessing(); // Initialize Bloom first
+            createCubeStructure();
+            initParticles();
+            updateEnvironmentVisuals();
+            
+            // Initial camera position
+            camera.position.set(15, 8, 15);
+            camera.lookAt(0, 0, 0);
+
+            animate(0);
+        }
+
+        initializeGame();
+    </script>
+</body>
+</html>
